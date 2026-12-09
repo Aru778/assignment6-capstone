@@ -90,3 +90,45 @@ jobs:
             --stack-name assignment6-capstone-stack \
             --capabilities CAPABILITY_NAMED_IAM \
             --region ap-south-1
+
+      - name: Stage 4 - Deploy application using AWS CodeDeploy
+        env:
+          IMAGE_URI: ${{ steps.build-image.outputs.image_uri }}
+        run: |
+          set -e
+
+          STACK_NAME="assignment6-capstone-stack"
+
+          get_output() {
+            aws cloudformation describe-stacks \
+              --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue | [0]" \
+              --output text
+          }
+
+          ARTIFACT_BUCKET=$(get_output ArtifactBucketName)
+          APP_NAME=$(get_output CodeDeployApplicationName)
+          DEPLOYMENT_GROUP=$(get_output DeploymentGroupName)
+
+          echo "$IMAGE_URI" > image_uri.txt
+
+          zip -r deployment-bundle.zip appspec.yml image_uri.txt scripts/
+
+          aws s3 cp deployment-bundle.zip \
+            "s3://${ARTIFACT_BUCKET}/deployment-bundle-${GITHUB_SHA}.zip"
+
+          DEPLOYMENT_ID=$(aws deploy create-deployment \
+            --application-name "$APP_NAME" \
+            --deployment-group-name "$DEPLOYMENT_GROUP" \
+            --s3-location bucket="$ARTIFACT_BUCKET",key="deployment-bundle-${GITHUB_SHA}.zip",bundleType=zip \
+            --description "Assignment 6 deployment ${GITHUB_SHA}" \
+            --query deploymentId \
+            --output text)
+
+          echo "Deployment ID: $DEPLOYMENT_ID"
+
+          aws deploy wait deployment-successful \
+            --deployment-id "$DEPLOYMENT_ID"
+
+          echo "CodeDeploy deployment completed successfully."
+
