@@ -63,6 +63,12 @@ jobs:
         run: |
           aws sts get-caller-identity
 
+      - name: Validate CloudFormation template
+        run: |
+          aws cloudformation validate-template \
+            --template-body file://cloudformation/infrastructure.yml \
+            --region ap-south-1
+
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
