@@ -85,6 +85,14 @@ jobs:
         run: |
           docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
 
+      - name: Install Trivy
+        run: |
+          VERSION=0.65.0
+          curl -sfL https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz -o trivy.tar.gz
+          tar -xzf trivy.tar.gz trivy
+          sudo install trivy /usr/local/bin/trivy
+          trivy --version
+
       - name: Scan Docker image for vulnerabilities using Trivy
         uses: aquasecurity/trivy-action@v0.33.1
         with:
@@ -94,6 +102,7 @@ jobs:
           ignore-unfixed: true
           vuln-type: 'os,library'
           severity: 'CRITICAL'
+          skip-setup-trivy: true
 
       - name: Push Docker image to Amazon ECR
         id: build-image
