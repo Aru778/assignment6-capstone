@@ -88,9 +88,8 @@ jobs:
       - name: Install Trivy
         run: |
           VERSION=0.65.0
-          curl -sfL https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz -o trivy.tar.gz
-          tar -xzf trivy.tar.gz trivy
-          sudo install trivy /usr/local/bin/trivy
+          curl -fL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh -o install-trivy.sh
+          sudo sh install-trivy.sh -b /usr/local/bin v${VERSION}
           trivy --version
 
       - name: Scan Docker image for vulnerabilities using Trivy
