@@ -53,6 +53,11 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v4
 
+      - name: Record pipeline start time
+        id: pipeline-start
+        run: |
+          echo "start_seconds=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -94,7 +99,7 @@ jobs:
       - name: Stage 4 - Deploy application using AWS CodeDeploy
         env:
           IMAGE_URI: ${{ steps.build-image.outputs.image_uri }}
-          RUN_STARTED_AT: ${{ github.run_started_at }}
+          RUN_STARTED_SECONDS: ${{ steps.pipeline-start.outputs.start_seconds }}
         run: |
           set -e
 
@@ -135,9 +140,8 @@ jobs:
           echo "CodeDeploy deployment completed successfully."
 
           TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          START_SECONDS=$(date -d "$RUN_STARTED_AT" +%s)
           END_SECONDS=$(date -u +%s)
-          BUILD_DURATION=$((END_SECONDS - START_SECONDS))
+          BUILD_DURATION=$((END_SECONDS - RUN_STARTED_SECONDS))
 
           ITEM=$(jq -n \
             --arg deployment_id "$DEPLOYMENT_ID" \
