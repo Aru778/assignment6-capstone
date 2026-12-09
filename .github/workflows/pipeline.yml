@@ -94,6 +94,7 @@ jobs:
       - name: Stage 4 - Deploy application using AWS CodeDeploy
         env:
           IMAGE_URI: ${{ steps.build-image.outputs.image_uri }}
+          RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
           set -e
 
@@ -109,6 +110,7 @@ jobs:
           ARTIFACT_BUCKET=$(get_output ArtifactBucketName)
           APP_NAME=$(get_output CodeDeployApplicationName)
           DEPLOYMENT_GROUP=$(get_output DeploymentGroupName)
+          AUDIT_TABLE=$(get_output AuditTableName)
 
           echo "$IMAGE_URI" > image_uri.txt
 
@@ -131,4 +133,31 @@ jobs:
             --deployment-id "$DEPLOYMENT_ID"
 
           echo "CodeDeploy deployment completed successfully."
+
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          START_SECONDS=$(date -d "$RUN_STARTED_AT" +%s)
+          END_SECONDS=$(date -u +%s)
+          BUILD_DURATION=$((END_SECONDS - START_SECONDS))
+
+          ITEM=$(jq -n \
+            --arg deployment_id "$DEPLOYMENT_ID" \
+            --arg commit_sha "$GITHUB_SHA" \
+            --arg deployer "$GITHUB_ACTOR" \
+            --arg timestamp "$TIMESTAMP" \
+            --arg duration "$BUILD_DURATION" \
+            '{
+              DeploymentId: {S: $deployment_id},
+              CommitSHA: {S: $commit_sha},
+              Deployer: {S: $deployer},
+              Timestamp: {S: $timestamp},
+              BuildDurationSeconds: {N: $duration}
+            }')
+
+          aws dynamodb put-item \
+            --table-name "$AUDIT_TABLE" \
+            --item "$ITEM" \
+            --region ap-south-1
+
+          echo "Deployment audit record saved successfully."
+
 
