@@ -93,6 +93,12 @@ jobs:
           sudo install trivy /usr/local/bin/trivy
           trivy --version
 
+      - name: Simulate vulnerable base image detection
+        continue-on-error: true
+        run: |
+          docker pull python:3.8-slim
+          trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 python:3.8-slim
+
       - name: Scan Docker image for vulnerabilities using Trivy
         uses: aquasecurity/trivy-action@v0.33.1
         with:
